@@ -1,0 +1,1718 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Analisis Pentaksiran Bilik Darjah (PBD) 2026</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Chart.js & DataLabels Plugin -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            primary: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              500: '#3b82f6',
+              600: '#2563eb',
+              700: '#1d4ed8',
+              800: '#1e40af',
+              900: '#1e3a8a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Sticky table headers & first columns */
+    .table-container {
+      overflow-x: auto;
+      max-height: 620px;
+    }
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .sticky-col-name {
+      position: sticky;
+      left: 0;
+      z-index: 15;
+    }
+    thead th.sticky-col-name {
+      z-index: 30;
+    }
+
+    /* Print Styles for PDF Export */
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 10mm;
+      }
+      body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only {
+        display: block !important;
+      }
+      .shadow-sm, .shadow-md, .shadow-lg {
+        box-shadow: none !important;
+      }
+      .border {
+        border-color: #cbd5e1 !important;
+      }
+      .table-container {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      .sticky-col-name {
+        position: static !important;
+      }
+      .page-break-before {
+        page-break-before: always;
+      }
+      .avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification Box (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none no-print"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-900 text-white shadow-md sticky top-0 z-40 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <!-- Brand / Title -->
+        <div class="flex items-center gap-3.5">
+          <div class="bg-white/10 backdrop-blur-sm p-2.5 rounded-xl border border-white/20 shrink-0">
+            <i data-lucide="bar-chart-3" class="w-7 h-7 text-blue-300"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold tracking-tight">Dashboard Analisis PBD 2026</h1>
+              <span id="data-source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                Data Sampel Terbina Dalam
+              </span>
+            </div>
+            <p class="text-xs sm:text-sm text-blue-200 mt-0.5">Perbandingan Pencapaian Pertengahan Tahun & Akhir Tahun • Pentaksiran Bilik Darjah</p>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="openScriptModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 text-white border border-white/15 transition">
+            <i data-lucide="code-2" class="w-4 h-4 text-blue-300"></i>
+            <span>Sambung Google Sheet (LIVE)</span>
+          </button>
+
+          <button onclick="fetchLiveGoogleSheetData(true)" id="btn-refresh-live" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
+            <i data-lucide="refresh-cw" id="refresh-icon" class="w-4 h-4"></i>
+            <span>Muat Semula LIVE</span>
+          </button>
+
+          <button onclick="printReportPDF()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white text-blue-900 hover:bg-blue-50 shadow-sm transition">
+            <i data-lucide="printer" class="w-4 h-4 text-red-600"></i>
+            <span>Cetak Laporan / PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print Header (Only visible when printing to PDF) -->
+  <div class="hidden print-only mb-6 border-b-2 border-slate-800 pb-4">
+    <div class="flex justify-between items-end">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">LAPORAN ANALISIS PENTAKSIRAN BILIK DARJAH (PBD) 2026</h1>
+        <p class="text-sm text-slate-600 mt-1">Perbandingan Pencapaian Pertengahan Tahun & Akhir Tahun</p>
+      </div>
+      <div class="text-right text-xs text-slate-600">
+        <p id="print-filter-summary" class="font-semibold text-slate-800">Penapis: Semua Tahap | Semua Darjah | Semua Kelas</p>
+        <p id="print-timestamp" class="mt-0.5"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Quick Google Sheet URL Bar (Collapsible / Always accessible) -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm no-print">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-sm text-slate-700">
+          <div class="p-2 rounded-lg bg-blue-50 text-blue-600 shrink-0">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <span class="font-semibold text-slate-900">Pautan Google Apps Script Web App:</span>
+            <span class="text-xs text-slate-500 block sm:inline sm:ml-1">(Data disimpan automatik dalam pelayar untuk paparan LIVE di GitHub Pages)</span>
+          </div>
+        </div>
+        <div class="flex flex-1 max-w-2xl items-center gap-2">
+          <input type="url" id="gas-url-input" placeholder="Tampal URL Web App Google Apps Script di sini (https://script.google.com/macros/s/.../exec)"
+            class="w-full text-xs sm:text-sm px-3.5 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" />
+          <button onclick="saveAndConnectGasUrl()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition">
+            Simpan & Sambung
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Filter Panel -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm no-print">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <i data-lucide="filter" class="w-4 h-4 text-blue-600"></i>
+          <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700">Penapis Data Analisis</h2>
+        </div>
+        <button onclick="resetFilters()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-slate-100 hover:bg-blue-50 px-3 py-1.5 rounded-lg transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Reset Penapis
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+        <!-- Tahap -->
+        <div>
+          <label for="filter-tahap" class="block text-xs font-semibold text-slate-600 mb-1">Tahap</label>
+          <select id="filter-tahap" onchange="onTahapChange()" class="w-full text-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">Semua Tahap</option>
+            <option value="1">Tahap 1 (Darjah 1–3)</option>
+            <option value="2">Tahap 2 (Darjah 4–6)</option>
+          </select>
+        </div>
+
+        <!-- Darjah -->
+        <div>
+          <label for="filter-darjah" class="block text-xs font-semibold text-slate-600 mb-1">Darjah / Tahun</label>
+          <select id="filter-darjah" onchange="onDarjahChange()" class="w-full text-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">Semua Darjah</option>
+          </select>
+        </div>
+
+        <!-- Kelas -->
+        <div>
+          <label for="filter-kelas" class="block text-xs font-semibold text-slate-600 mb-1">Kelas</label>
+          <select id="filter-kelas" onchange="onKelasChange()" class="w-full text-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">Semua Kelas</option>
+          </select>
+        </div>
+
+        <!-- Matapelajaran -->
+        <div>
+          <label for="filter-subjek" class="block text-xs font-semibold text-slate-600 mb-1">Matapelajaran</label>
+          <select id="filter-subjek" onchange="applyFilters()" class="w-full text-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">Semua Matapelajaran</option>
+          </select>
+        </div>
+
+        <!-- Nama Murid -->
+        <div>
+          <label for="filter-murid" class="block text-xs font-semibold text-slate-600 mb-1">Nama Murid</label>
+          <select id="filter-murid" onchange="applyFilters()" class="w-full text-sm rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 focus:bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+            <option value="ALL">Semua Murid</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards Grid -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 avoid-break">
+      <!-- KPI 1: Jumlah Murid -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Jumlah Murid Dinilai</p>
+            <h3 id="kpi-total-students" class="text-3xl font-extrabold text-slate-900 mt-1.5">0</h3>
+          </div>
+          <div class="p-2.5 rounded-xl bg-blue-50 text-blue-600">
+            <i data-lucide="users" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span id="kpi-student-breakdown">Padanan S1 & S2: 0</span>
+          <span id="kpi-total-assessments" class="font-semibold text-blue-700">0 rekod TP</span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Purata TP Keseluruhan -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Purata TP (Akhir Tahun)</p>
+            <div class="flex items-baseline gap-2.5 mt-1.5">
+              <h3 id="kpi-avg-tp-end" class="text-3xl font-extrabold text-slate-900">0.00</h3>
+              <span id="kpi-avg-tp-diff" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
+                +0.00
+              </span>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-indigo-50 text-indigo-600">
+            <i data-lucide="trending-up" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span>Pertengahan Tahun: <strong id="kpi-avg-tp-mid" class="text-slate-800">0.00</strong></span>
+          <span class="text-slate-400">Skala TP1–TP6</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: Menguasai Tahap Minimum (MTM: TP3 - TP6) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Menguasai (TP3 – TP6)</p>
+            <div class="flex items-baseline gap-2.5 mt-1.5">
+              <h3 id="kpi-mtm-end" class="text-3xl font-extrabold text-emerald-600">0.0%</h3>
+              <span id="kpi-mtm-diff" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700">
+                +0.0%
+              </span>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-emerald-50 text-emerald-600">
+            <i data-lucide="award" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+          <span>Pertengahan Tahun: <strong id="kpi-mtm-mid" class="text-slate-800">0.0%</strong></span>
+          <span id="kpi-tp56-end" class="font-semibold text-indigo-600">TP5-6: 0%</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Status Perubahan Prestasi (S1 ke S2) -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Peningkatan TP (S1 → S2)</p>
+            <div class="flex items-baseline gap-2.5 mt-1.5">
+              <h3 id="kpi-improved-pct" class="text-3xl font-extrabold text-blue-600">0.0%</h3>
+              <span id="kpi-improved-count" class="text-xs font-semibold text-slate-500">(0 subjek)</span>
+            </div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-amber-50 text-amber-600">
+            <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-3 gap-1 text-center text-xs">
+          <div class="bg-emerald-50 text-emerald-700 rounded-lg py-1 font-semibold" id="kpi-stat-up">Naik: 0</div>
+          <div class="bg-slate-100 text-slate-700 rounded-lg py-1 font-semibold" id="kpi-stat-same">Kekal: 0</div>
+          <div class="bg-rose-50 text-rose-700 rounded-lg py-1 font-semibold" id="kpi-stat-down">Turun: 0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 1: Graf Perbandingan TP (Pertengahan vs Akhir) & Carta Pie Jumlah Setiap TP -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 avoid-break">
+      <!-- Graf Perbandingan TP (Pertengahan Tahun vs Akhir Tahun) -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Graf Perbandingan Taburan TP (Pertengahan vs Akhir Tahun)</h3>
+            <p class="text-xs text-slate-500">Perubahan bilangan pencapaian TP1 hingga TP6 merentas dua sesi pentaksiran</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold no-print self-start">
+            <button id="btn-chart1-bar" onclick="setComparisonChartType('bar')" class="px-3 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition">Bar</button>
+            <button id="btn-chart1-line" onclick="setComparisonChartType('line')" class="px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Garis</button>
+          </div>
+        </div>
+        <div class="relative h-72 w-full">
+          <canvas id="chart-tp-comparison"></canvas>
+        </div>
+      </div>
+
+      <!-- Carta Pie / Donat Jumlah Setiap TP -->
+      <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Carta Pie Jumlah Setiap TP</h3>
+            <p class="text-xs text-slate-500">Peratusan keseluruhan tahap penguasaan semasa</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold no-print self-start">
+            <button id="btn-pie-end" onclick="setPieSession('end')" class="px-2.5 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition">Akhir Tahun</button>
+            <button id="btn-pie-mid" onclick="setPieSession('mid')" class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition">Pertengahan</button>
+          </div>
+        </div>
+        <div class="relative h-72 w-full flex items-center justify-center">
+          <canvas id="chart-tp-pie"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- Charts Row 2: Carta Bar TP Mengikut Matapelajaran -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm avoid-break">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Carta Bar TP Mengikut Matapelajaran</h3>
+          <p class="text-xs text-slate-500">Taburan bilangan murid bagi TP1 hingga TP6 mengikut setiap subjek yang diajar</p>
+        </div>
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold no-print self-start">
+          <button id="btn-subj-end" onclick="setSubjectChartMode('end')" class="px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-sm transition">Taburan Akhir Tahun</button>
+          <button id="btn-subj-mid" onclick="setSubjectChartMode('mid')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">Taburan Pertengahan</button>
+          <button id="btn-subj-avg" onclick="setSubjectChartMode('avg')" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">Purata TP (S1 vs S2)</button>
+        </div>
+      </div>
+      <div class="relative h-80 w-full">
+        <canvas id="chart-subject-tp"></canvas>
+      </div>
+    </section>
+
+    <!-- Automatic Academic Analysis Section -->
+    <section class="bg-gradient-to-br from-blue-50 via-indigo-50/70 to-white rounded-2xl border border-blue-200 p-6 shadow-sm avoid-break">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="p-2.5 rounded-xl bg-blue-600 text-white shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-slate-900">Rumusan & Analisa Akademik Automatik</h3>
+          <p class="text-xs text-slate-600">Dapatan pintar berdasarkan perbandingan data Pertengahan Tahun & Akhir Tahun mengikut penapis semasa</p>
+        </div>
+      </div>
+
+      <div id="academic-analysis-content" class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-slate-700">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </section>
+
+    <!-- Complete Student PBD Decision List Table -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden page-break-before">
+      <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 class="text-base sm:text-lg font-bold text-slate-900">Senarai Lengkap Keputusan PBD Murid</h3>
+            <span id="table-row-count" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-100 text-blue-800">0 Murid</span>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5">Paparan perbandingan <span class="font-semibold text-slate-700">Pertengahan Tahun → Akhir Tahun</span> beserta perbezaan tahap penguasaan</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 no-print">
+          <!-- Quick Search Input -->
+          <div class="relative flex-grow sm:flex-grow-0 sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="table-search-input" oninput="renderStudentTable()" placeholder="Cari nama murid / kelas..."
+              class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none" />
+          </div>
+
+          <!-- Display Mode Toggle -->
+          <select id="table-view-mode" onchange="renderStudentTable()" class="text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 font-medium text-slate-700 outline-none">
+            <option value="compare">Mod Perbandingan (S1 → S2)</option>
+            <option value="end">Mod Akhir Tahun Sahaja</option>
+            <option value="mid">Mod Pertengahan Tahun Sahaja</option>
+          </select>
+
+          <!-- Export CSV Button -->
+          <button onclick="exportFilteredToCSV()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-800 hover:bg-slate-900 text-white transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Eksport CSV</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Legend Bar -->
+      <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+        <span class="font-semibold text-slate-700">Petunjuk Perubahan:</span>
+        <span class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">+1 / +2</span> Peningkatan TP</span>
+        <span class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-bold">0</span> Kekal</span>
+        <span class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold">-1</span> Penurunan TP</span>
+        <span class="inline-flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">TP1–TP2</span> Perlu Intervensi</span>
+      </div>
+
+      <!-- Table Wrapper -->
+      <div class="table-container">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead id="student-table-head" class="bg-slate-100 text-slate-700 uppercase text-[11px] font-bold tracking-wider border-b border-slate-200">
+            <!-- Populated dynamically -->
+          </thead>
+          <tbody id="student-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- Populated dynamically -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>Dashboard Analisis Pentaksiran Bilik Darjah (PBD) 2026 • Sedia untuk GitHub Pages & Google Sheets LIVE</p>
+      <p id="footer-last-sync">Status Data: Data Sampel Terbina Dalam</p>
+    </div>
+  </footer>
+
+  <!-- Modal: Panduan & Kod Google Apps Script -->
+  <div id="apps-script-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <i data-lucide="file-code-2" class="w-5 h-5 text-blue-400"></i>
+          <h3 class="text-base sm:text-lg font-bold">Panduan Sambungan LIVE Google Sheets & GitHub Pages</h3>
+        </div>
+        <button onclick="closeScriptModal()" class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 hover:text-white transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-6 overflow-y-auto space-y-5 text-sm text-slate-700">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs sm:text-sm text-blue-900">
+          <p class="font-bold mb-1">Mengapa menggunakan Google Apps Script?</p>
+          <p>Dengan menyiarkan skrip ini sebagai <strong>Web App</strong> di Google Sheets anda, dashboard yang dihoskan secara percuma di <strong>GitHub Pages</strong> akan sentiasa menarik data terkini secara langsung (LIVE) daripada <code>Sheet1</code> (Pertengahan Tahun) dan <code>Sheet2</code> (Akhir Tahun) setiap kali halaman dibuka atau butang <em>Muat Semula LIVE</em> ditekan.</p>
+        </div>
+
+        <div class="space-y-2.5">
+          <h4 class="font-bold text-slate-900 text-base">Langkah 1: Pasang Kod di Google Sheets Anda</h4>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
+            <li>Buka fail Google Sheets PBD 2026 anda (pastikan nama tab ialah <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold">Sheet1</code> untuk Pertengahan Tahun dan <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold">Sheet2</code> untuk Akhir Tahun).</li>
+            <li>Klik menu <strong>Extensions (Sambungan) &gt; Apps Script</strong>.</li>
+            <li>Padam semua kod sedia ada dan tampal kod di bawah:</li>
+          </ol>
+
+          <!-- Code Snippet Box -->
+          <div class="relative mt-2">
+            <button onclick="copyAppsScriptCode()" class="absolute top-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Salin Kod</span>
+            </button>
+            <pre id="gas-code-block" class="bg-slate-900 text-slate-100 p-4 rounded-xl text-xs overflow-x-auto leading-relaxed font-mono">function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet1 = ss.getSheetByName('Sheet1') || ss.getSheets()[0];
+  var sheet2 = ss.getSheetByName('Sheet2') || ss.getSheets()[1];
+
+  var data = {
+    status: 'success',
+    updatedAt: new Date().toISOString(),
+    pertengahan: sheetToObjects(sheet1),
+    akhir: sheetToObjects(sheet2)
+  };
+
+  return ContentService
+    .createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function sheetToObjects(sheet) {
+  if (!sheet) return [];
+  var values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+
+  var headers = values[0].map(function(h) {
+    return String(h).trim().toUpperCase();
+  });
+
+  var rows = [];
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i];
+    if (!row[3] && !row[0]) continue; // Abaikan baris kosong
+    var obj = {};
+    for (var j = 0; j < headers.length; j++) {
+      if (headers[j]) {
+        obj[headers[j]] = String(row[j] !== undefined && row[j] !== null ? row[j] : '').trim();
+      }
+    }
+    rows.push(obj);
+  }
+  return rows;
+}</pre>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <h4 class="font-bold text-slate-900 text-base">Langkah 2: Deploy (Siarkan) Sebagai Web App</h4>
+          <ol class="list-decimal list-inside space-y-1.5 text-slate-700">
+            <li>Klik butang biru <strong>Deploy &gt; New deployment</strong> di penjuru kanan atas Apps Script.</li>
+            <li>Pada ikon gear <em>Select type</em>, pilih <strong>Web app</strong>.</li>
+            <li>Tetapkan <em>Execute as</em>: <strong>Me (email anda)</strong>.</li>
+            <li>Tetapkan <em>Who has access</em>: <strong>Anyone (Sesiapa sahaja)</strong> — <em>penting supaya GitHub Pages dapat membaca data tanpa sekatan log masuk</em>.</li>
+            <li>Klik <strong>Deploy</strong>, benarkan akses (<em>Authorize access</em>), dan salin <strong>Web app URL</strong> yang diberikan.</li>
+            <li>Tampal URL tersebut di kotak <strong>Pautan Google Apps Script Web App</strong> pada bahagian atas dashboard ini dan klik <strong>Simpan &amp; Sambung</strong>.</li>
+          </ol>
+        </div>
+
+        <div class="space-y-2 border-t border-slate-200 pt-4">
+          <h4 class="font-bold text-slate-900 text-base">Langkah 3: Muat Naik ke GitHub Pages</h4>
+          <p class="text-slate-700">Simpan fail HTML dashboard ini sebagai <code class="bg-slate-100 px-1.5 py-0.5 rounded font-semibold">index.html</code>, muat naik ke repositori GitHub anda, dan aktifkan <strong>Settings &gt; Pages &gt; Branch: main</strong>. Dashboard anda kini boleh diakses secara dalam talian oleh semua pentadbir dan guru!</p>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button onclick="closeScriptModal()" class="px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition">
+          Tutup Panduan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI MATAPELAJARAN & PEMBOLEHUBAH GLOBAL
+    // =========================================================================
+    const SUBJECTS_ALL = [
+      { code: 'BM', name: 'Bahasa Melayu', tahap1: true, tahap2: true },
+      { code: 'BI', name: 'Bahasa Inggeris', tahap1: true, tahap2: true },
+      { code: 'MT', name: 'Matematik', tahap1: true, tahap2: true },
+      { code: 'SN', name: 'Sains', tahap1: true, tahap2: true },
+      { code: 'PAI', name: 'Pendidikan Islam / Moral', tahap1: true, tahap2: true },
+      { code: 'MZ', name: 'Pendidikan Muzik', tahap1: true, tahap2: true },
+      { code: 'PSV', name: 'Pendidikan Seni Visual', tahap1: true, tahap2: true },
+      { code: 'PJPK', name: 'Pendidikan Jasmani & Kesihatan', tahap1: true, tahap2: true },
+      { code: 'AR', name: 'Bahasa Arab', tahap1: true, tahap2: true },
+      { code: 'SJ', name: 'Sejarah', tahap1: false, tahap2: true },
+      { code: 'RBT', name: 'Reka Bentuk & Teknologi', tahap1: false, tahap2: true }
+    ];
+
+    const TP_COLORS = {
+      1: '#ef4444', // Red 500
+      2: '#f97316', // Orange 500
+      3: '#eab308', // Yellow 500
+      4: '#22c55e', // Green 500
+      5: '#3b82f6', // Blue 500
+      6: '#6366f1'  // Indigo 500
+    };
+
+    const STORAGE_KEY_URL = 'pbd_2026_gas_webapp_url';
+
+    // State Data
+    let rawMidYearData = [];
+    let rawEndYearData = [];
+    let mergedStudents = [];
+    let filteredStudents = [];
+
+    // Chart Instances & Modes
+    let chartComparison = null;
+    let chartPie = null;
+    let chartSubject = null;
+
+    let comparisonChartType = 'bar'; // 'bar' | 'line'
+    let pieSessionMode = 'end';      // 'end' | 'mid'
+    let subjectChartMode = 'end';    // 'end' | 'mid' | 'avg'
+
+    // =========================================================================
+    // 2. DATA SAMPEL PBD 2026 (FALLBACK / DATA PERMULAAN)
+    // =========================================================================
+    const SAMPLE_DATA_MID = [
+      // Tahap 1 - Darjah 1
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "AHMAD RAYYAN BIN ZULKIFLI", BM: "TP3", BI: "TP3", MT: "TP4", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "NUR AISYAH HUMAIRA BINTI HAFIZ", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "MUHAMMAD DANISH IRFAN BIN ROSLI", BM: "TP2", BI: "TP2", MT: "TP3", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP3", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 SATRIA", "NAMA MURID": "SITI NUR ZAHRA BINTI KAMARUL", BM: "TP5", BI: "TP4", MT: "TP5", SN: "TP4", PAI: "TP5", MZ: "TP5", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 SATRIA", "NAMA MURID": "ADAM HARITH BIN ISMAIL", BM: "TP3", BI: "TP2", MT: "TP2", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 1 - Darjah 2
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 KELISA", "NAMA MURID": "PUTERI ALYA BATRISYIA BINTI FAIZAL", BM: "TP4", BI: "TP4", MT: "TP3", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 KELISA", "NAMA MURID": "MUHAMMAD AMMAR BIN SHAHRUL", BM: "TP3", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP3", PSV: "TP3", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 SATRIA", "NAMA MURID": "NURUL IMAN BINTI HAKIM", BM: "TP5", BI: "TP5", MT: "TP4", SN: "TP5", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP5", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 SATRIA", "NAMA MURID": "WAN MUHAMMAD AQIL BIN WAN AZMI", BM: "TP2", BI: "TP2", MT: "TP2", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP3", PJPK: "TP3", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 1 - Darjah 3
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 EMAS", "NAMA MURID": "NUR DAMIA QISTINA BINTI AZLAN", BM: "TP5", BI: "TP4", MT: "TP5", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 EMAS", "NAMA MURID": "MUHAMMAD HAZIQ BIN NORDIN", BM: "TP3", BI: "TP3", MT: "TP4", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP3", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 PERAK", "NAMA MURID": "AINUL MARDHIAH BINTI ZAINUDIN", BM: "TP4", BI: "TP3", MT: "TP3", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 PERAK", "NAMA MURID": "LUQMAN HAKIM BIN RIDZUAN", BM: "TP2", BI: "TP2", MT: "TP2", SN: "TP2", PAI: "TP3", MZ: "TP3", PSV: "TP3", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 2 - Darjah 4
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 EMAS", "NAMA MURID": "MUHAMMAD FARIS BIN ABDULLAH", BM: "TP4", BI: "TP3", MT: "TP4", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP4", RBT: "TP4" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 EMAS", "NAMA MURID": "NUR IZZAH INSYIRAH BINTI MAZLAN", BM: "TP5", BI: "TP5", MT: "TP4", SN: "TP5", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP5", AR: "TP4", SJ: "TP5", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 PERAK", "NAMA MURID": "SYED AMIRUL BIN SYED OMAR", BM: "TP3", BI: "TP2", MT: "TP3", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "TP3", RBT: "TP3" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 PERAK", "NAMA MURID": "NURIN SOFEA BINTI RAHMAN", BM: "TP4", BI: "TP4", MT: "TP3", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP4", RBT: "TP4" },
+
+      // Tahap 2 - Darjah 5
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 EMAS", "NAMA MURID": "AHMAD ZAKWAN BIN YUSOF", BM: "TP4", BI: "TP4", MT: "TP5", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP4", PJPK: "TP5", AR: "TP4", SJ: "TP4", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 EMAS", "NAMA MURID": "NUR SYAFIQAH BINTI HAMZAH", BM: "TP5", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "TP5", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 PERAK", "NAMA MURID": "MUHAMMAD IRFAN BIN SULAIMAN", BM: "TP3", BI: "TP3", MT: "TP2", SN: "TP3", PAI: "TP4", MZ: "TP3", PSV: "TP3", PJPK: "TP4", AR: "TP3", SJ: "TP3", RBT: "TP3" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 PERAK", "NAMA MURID": "FATIN NABILAH BINTI OTHMAN", BM: "TP4", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP3", RBT: "TP4" },
+
+      // Tahap 2 - Darjah 6
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 EMAS", "NAMA MURID": "NUR ALIA MAISARAH BINTI ZULKARNAIN", BM: "TP5", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "TP5", RBT: "TP6" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 EMAS", "NAMA MURID": "MUHAMMAD HAZIQ HAIKAL BIN ROSLAN", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP4", PJPK: "TP5", AR: "TP4", SJ: "TP4", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 PERAK", "NAMA MURID": "AINA BATRISYIA BINTI KAMAL", BM: "TP4", BI: "TP3", MT: "TP3", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP4", RBT: "TP4" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 PERAK", "NAMA MURID": "MUHAMMAD SYAHMI BIN RAZAK", BM: "TP3", BI: "TP2", MT: "TP3", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "TP3", RBT: "TP3" }
+    ];
+
+    const SAMPLE_DATA_END = [
+      // Tahap 1 - Darjah 1
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "AHMAD RAYYAN BIN ZULKIFLI", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "NUR AISYAH HUMAIRA BINTI HAFIZ", BM: "TP5", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP5", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 KELISA", "NAMA MURID": "MUHAMMAD DANISH IRFAN BIN ROSLI", BM: "TP3", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP3", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 SATRIA", "NAMA MURID": "SITI NUR ZAHRA BINTI KAMARUL", BM: "TP6", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "1", KELAS: "1 SATRIA", "NAMA MURID": "ADAM HARITH BIN ISMAIL", BM: "TP3", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 1 - Darjah 2
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 KELISA", "NAMA MURID": "PUTERI ALYA BATRISYIA BINTI FAIZAL", BM: "TP5", BI: "TP4", MT: "TP4", SN: "TP5", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP5", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 KELISA", "NAMA MURID": "MUHAMMAD AMMAR BIN SHAHRUL", BM: "TP4", BI: "TP3", MT: "TP4", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 SATRIA", "NAMA MURID": "NURUL IMAN BINTI HAKIM", BM: "TP6", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "2", KELAS: "2 SATRIA", "NAMA MURID": "WAN MUHAMMAD AQIL BIN WAN AZMI", BM: "TP3", BI: "TP2", MT: "TP3", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 1 - Darjah 3
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 EMAS", "NAMA MURID": "NUR DAMIA QISTINA BINTI AZLAN", BM: "TP5", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 EMAS", "NAMA MURID": "MUHAMMAD HAZIQ BIN NORDIN", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 PERAK", "NAMA MURID": "AINUL MARDHIAH BINTI ZAINUDIN", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "", RBT: "" },
+      { TAHAP: "1", DARJAH: "3", KELAS: "3 PERAK", "NAMA MURID": "LUQMAN HAKIM BIN RIDZUAN", BM: "TP3", BI: "TP2", MT: "TP2", SN: "TP3", PAI: "TP3", MZ: "TP3", PSV: "TP3", PJPK: "TP4", AR: "TP2", SJ: "", RBT: "" },
+
+      // Tahap 2 - Darjah 4
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 EMAS", "NAMA MURID": "MUHAMMAD FARIS BIN ABDULLAH", BM: "TP5", BI: "TP4", MT: "TP4", SN: "TP5", PAI: "TP5", MZ: "TP4", PSV: "TP4", PJPK: "TP5", AR: "TP4", SJ: "TP4", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 EMAS", "NAMA MURID": "NUR IZZAH INSYIRAH BINTI MAZLAN", BM: "TP6", BI: "TP5", MT: "TP5", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP5", SJ: "TP5", RBT: "TP6" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 PERAK", "NAMA MURID": "SYED AMIRUL BIN SYED OMAR", BM: "TP3", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "TP3", RBT: "TP4" },
+      { TAHAP: "2", DARJAH: "4", KELAS: "4 PERAK", "NAMA MURID": "NURIN SOFEA BINTI RAHMAN", BM: "TP5", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP4", AR: "TP4", SJ: "TP4", RBT: "TP5" },
+
+      // Tahap 2 - Darjah 5
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 EMAS", "NAMA MURID": "AHMAD ZAKWAN BIN YUSOF", BM: "TP5", BI: "TP4", MT: "TP5", SN: "TP5", PAI: "TP5", MZ: "TP4", PSV: "TP5", PJPK: "TP5", AR: "TP4", SJ: "TP5", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 EMAS", "NAMA MURID": "NUR SYAFIQAH BINTI HAMZAH", BM: "TP6", BI: "TP6", MT: "TP6", SN: "TP5", PAI: "TP6", MZ: "TP5", PSV: "TP6", PJPK: "TP5", AR: "TP5", SJ: "TP6", RBT: "TP6" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 PERAK", "NAMA MURID": "MUHAMMAD IRFAN BIN SULAIMAN", BM: "TP4", BI: "TP3", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP4", RBT: "TP4" },
+      { TAHAP: "2", DARJAH: "5", KELAS: "5 PERAK", "NAMA MURID": "FATIN NABILAH BINTI OTHMAN", BM: "TP4", BI: "TP4", MT: "TP3", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP3", SJ: "TP4", RBT: "TP4" },
+
+      // Tahap 2 - Darjah 6
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 EMAS", "NAMA MURID": "NUR ALIA MAISARAH BINTI ZULKARNAIN", BM: "TP6", BI: "TP6", MT: "TP6", SN: "TP6", PAI: "TP6", MZ: "TP5", PSV: "TP6", PJPK: "TP6", AR: "TP5", SJ: "TP6", RBT: "TP6" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 EMAS", "NAMA MURID": "MUHAMMAD HAZIQ HAIKAL BIN ROSLAN", BM: "TP5", BI: "TP4", MT: "TP5", SN: "TP5", PAI: "TP5", MZ: "TP5", PSV: "TP5", PJPK: "TP5", AR: "TP4", SJ: "TP5", RBT: "TP5" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 PERAK", "NAMA MURID": "AINA BATRISYIA BINTI KAMAL", BM: "TP4", BI: "TP4", MT: "TP4", SN: "TP4", PAI: "TP5", MZ: "TP4", PSV: "TP4", PJPK: "TP4", AR: "TP4", SJ: "TP4", RBT: "TP4" },
+      { TAHAP: "2", DARJAH: "6", KELAS: "6 PERAK", "NAMA MURID": "MUHAMMAD SYAHMI BIN RAZAK", BM: "TP3", BI: "TP2", MT: "TP3", SN: "TP3", PAI: "TP4", MZ: "TP3", PSV: "TP4", PJPK: "TP4", AR: "TP2", SJ: "TP3", RBT: "TP3" }
+    ];
+
+    // =========================================================================
+    // 3. INISIALISASI & PENGURUSAN DATA (SAMBUNGAN LIVE & GABUNGAN SHEET1/SHEET2)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+
+      // Muatkan data sampel terlebih dahulu supaya dashboard terus hidup
+      loadDataset(SAMPLE_DATA_MID, SAMPLE_DATA_END, false);
+
+      // Semak jika pengguna telah menyimpan URL Web App Google Apps Script
+      const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
+      if (savedUrl) {
+        document.getElementById('gas-url-input').value = savedUrl;
+        fetchLiveGoogleSheetData(false);
+      }
+    });
+
+    function saveAndConnectGasUrl() {
+      const urlInput = document.getElementById('gas-url-input').value.trim();
+      if (!urlInput) {
+        localStorage.removeItem(STORAGE_KEY_URL);
+        loadDataset(SAMPLE_DATA_MID, SAMPLE_DATA_END, false);
+        showToast('URL dikosongkan. Kembali menggunakan Data Sampel Terbina Dalam.', 'info');
+        return;
+      }
+
+      if (!urlInput.startsWith('https://script.google.com/')) {
+        showToast('Sila masukkan pautan Web App Google Apps Script yang sah (https://script.google.com/...).', 'error');
+        return;
+      }
+
+      localStorage.setItem(STORAGE_KEY_URL, urlInput);
+      fetchLiveGoogleSheetData(true);
+    }
+
+    async function fetchLiveGoogleSheetData(showFeedback = true) {
+      const url = document.getElementById('gas-url-input').value.trim() || localStorage.getItem(STORAGE_KEY_URL);
+      if (!url) {
+        if (showFeedback) {
+          showToast('Tiada pautan Google Apps Script ditetapkan. Klik "Sambung Google Sheet (LIVE)" untuk panduan.', 'warning');
+        }
+        return;
+      }
+
+      const refreshIcon = document.getElementById('refresh-icon');
+      refreshIcon.classList.add('animate-spin');
+
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`HTTP ralat ${response.status}`);
+        const json = await response.json();
+
+        const midRows = json.pertengahan || json.sheet1 || [];
+        const endRows = json.akhir || json.sheet2 || [];
+
+        if (!Array.isArray(midRows) && !Array.isArray(endRows)) {
+          throw new Error('Format JSON tidak sepadan dengan struktur PBD.');
+        }
+
+        if (midRows.length === 0 && endRows.length === 0) {
+          throw new Error('Tiada rekod ditemui dalam Sheet1 atau Sheet2.');
+        }
+
+        loadDataset(midRows, endRows, true, json.updatedAt);
+        if (showFeedback) {
+          showToast(`Berjaya menyegerakkan ${mergedStudents.length} rekod murid secara LIVE daripada Google Sheets!`, 'success');
+        }
+      } catch (err) {
+        console.error('Ralat LIVE Google Sheet:', err);
+        updateSourceBadge(false, 'Ralat Sambungan LIVE (Guna Data Sampel)');
+        if (showFeedback) {
+          showToast('Gagal memuat turun data LIVE. Pastikan akses Web App ditetapkan kepada "Anyone".', 'error');
+        }
+      } finally {
+        refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function parseTPNumber(val) {
+      if (val === null || val === undefined) return null;
+      const str = String(val).trim().toUpperCase();
+      if (!str || str === '-' || str === 'TH' || str === 'TD') return null;
+      const match = str.match(/([1-6])/);
+      return match ? parseInt(match[1], 10) : null;
+    }
+
+    function normalizeKey(name, darjah, kelas) {
+      const cleanName = String(name || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      const cleanDarjah = String(darjah || '').trim().toUpperCase();
+      return `${cleanDarjah}__${cleanName}`;
+    }
+
+    function loadDataset(midList, endList, isLive = false, updatedAt = null) {
+      rawMidYearData = midList || [];
+      rawEndYearData = endList || [];
+
+      const studentMap = new Map();
+
+      // Proses Sheet1 (Pertengahan Tahun)
+      rawMidYearData.forEach(row => {
+        const nama = String(row['NAMA MURID'] || row['NAMA'] || '').trim();
+        if (!nama) return;
+        const darjah = String(row['DARJAH'] || row['TAHUN'] || '').trim();
+        const tahap = String(row['TAHAP'] || (['1', '2', '3'].includes(darjah) ? '1' : '2')).trim();
+        const kelas = String(row['KELAS'] || '').trim();
+
+        const key = normalizeKey(nama, darjah, kelas);
+        const midSubjects = {};
+        SUBJECTS_ALL.forEach(s => {
+          midSubjects[s.code] = parseTPNumber(row[s.code]);
+        });
+
+        studentMap.set(key, {
+          id: key,
+          tahap,
+          darjah,
+          kelas,
+          nama: nama.toUpperCase(),
+          mid: midSubjects,
+          end: {},
+          hasMid: true,
+          hasEnd: false
+        });
+      });
+
+      // Proses & Hubungkan Sheet2 (Akhir Tahun)
+      rawEndYearData.forEach(row => {
+        const nama = String(row['NAMA MURID'] || row['NAMA'] || '').trim();
+        if (!nama) return;
+        const darjah = String(row['DARJAH'] || row['TAHUN'] || '').trim();
+        const tahap = String(row['TAHAP'] || (['1', '2', '3'].includes(darjah) ? '1' : '2')).trim();
+        const kelas = String(row['KELAS'] || '').trim();
+
+        const key = normalizeKey(nama, darjah, kelas);
+        const endSubjects = {};
+        SUBJECTS_ALL.forEach(s => {
+          endSubjects[s.code] = parseTPNumber(row[s.code]);
+        });
+
+        if (studentMap.has(key)) {
+          const existing = studentMap.get(key);
+          existing.end = endSubjects;
+          existing.hasEnd = true;
+          if (kelas) existing.kelas = kelas;
+          if (tahap) existing.tahap = tahap;
+        } else {
+          // Murid baharu pada Akhir Tahun
+          studentMap.set(key, {
+            id: key,
+            tahap,
+            darjah,
+            kelas,
+            nama: nama.toUpperCase(),
+            mid: {},
+            end: endSubjects,
+            hasMid: false,
+            hasEnd: true
+          });
+        }
+      });
+
+      mergedStudents = Array.from(studentMap.values()).sort((a, b) => {
+        if (a.darjah !== b.darjah) return a.darjah.localeCompare(b.darjah, undefined, { numeric: true });
+        if (a.kelas !== b.kelas) return a.kelas.localeCompare(b.kelas);
+        return a.nama.localeCompare(b.nama);
+      });
+
+      updateSourceBadge(isLive, null, updatedAt);
+      populateFilterDropdowns();
+      applyFilters();
+    }
+
+    function updateSourceBadge(isLive, customText = null, updatedAt = null) {
+      const badge = document.getElementById('data-source-badge');
+      const footerSync = document.getElementById('footer-last-sync');
+      const timeStr = updatedAt ? new Date(updatedAt).toLocaleString('ms-MY') : new Date().toLocaleTimeString('ms-MY');
+
+      if (isLive) {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Data LIVE Google Sheets`;
+        footerSync.textContent = `Status Data: LIVE Google Sheets (Disegerakkan pada ${timeStr})`;
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30';
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> ${customText || 'Data Sampel Terbina Dalam'}`;
+        footerSync.textContent = `Status Data: ${customText || 'Data Sampel PBD 2026 (Sedia disambung ke Google Sheets)'}`;
+      }
+    }
+
+    // =========================================================================
+    // 4. PENAPIS DINAMIK (TAHAP -> DARJAH -> KELAS -> SUBJEK -> MURID)
+    // =========================================================================
+    function populateFilterDropdowns() {
+      onTahapChange(false);
+    }
+
+    function onTahapChange(triggerApply = true) {
+      const tahapVal = document.getElementById('filter-tahap').value;
+      const darjahSelect = document.getElementById('filter-darjah');
+      const prevDarjah = darjahSelect.value;
+
+      const availableDarjah = [...new Set(
+        mergedStudents
+          .filter(s => tahapVal === 'ALL' || s.tahap === tahapVal)
+          .map(s => s.darjah)
+          .filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+      darjahSelect.innerHTML = '<option value="ALL">Semua Darjah</option>';
+      availableDarjah.forEach(d => {
+        darjahSelect.innerHTML += `<option value="${d}">Darjah ${d}</option>`;
+      });
+
+      if (availableDarjah.includes(prevDarjah)) {
+        darjahSelect.value = prevDarjah;
+      }
+
+      // Kemaskini senarai matapelajaran mengikut Tahap
+      const subjekSelect = document.getElementById('filter-subjek');
+      const prevSubjek = subjekSelect.value;
+      const validSubjects = SUBJECTS_ALL.filter(sub => {
+        if (tahapVal === '1') return sub.tahap1;
+        if (tahapVal === '2') return sub.tahap2;
+        return true;
+      });
+
+      subjekSelect.innerHTML = '<option value="ALL">Semua Matapelajaran</option>';
+      validSubjects.forEach(sub => {
+        subjekSelect.innerHTML += `<option value="${sub.code}">${sub.code} — ${sub.name}</option>`;
+      });
+      if (validSubjects.some(s => s.code === prevSubjek)) {
+        subjekSelect.value = prevSubjek;
+      }
+
+      onDarjahChange(triggerApply);
+    }
+
+    function onDarjahChange(triggerApply = true) {
+      const tahapVal = document.getElementById('filter-tahap').value;
+      const darjahVal = document.getElementById('filter-darjah').value;
+      const kelasSelect = document.getElementById('filter-kelas');
+      const prevKelas = kelasSelect.value;
+
+      const availableKelas = [...new Set(
+        mergedStudents
+          .filter(s => (tahapVal === 'ALL' || s.tahap === tahapVal) && (darjahVal === 'ALL' || s.darjah === darjahVal))
+          .map(s => s.kelas)
+          .filter(Boolean)
+      )].sort();
+
+      kelasSelect.innerHTML = '<option value="ALL">Semua Kelas</option>';
+      availableKelas.forEach(k => {
+        kelasSelect.innerHTML += `<option value="${k}">${k}</option>`;
+      });
+
+      if (availableKelas.includes(prevKelas)) {
+        kelasSelect.value = prevKelas;
+      }
+
+      onKelasChange(triggerApply);
+    }
+
+    function onKelasChange(triggerApply = true) {
+      const tahapVal = document.getElementById('filter-tahap').value;
+      const darjahVal = document.getElementById('filter-darjah').value;
+      const kelasVal = document.getElementById('filter-kelas').value;
+      const muridSelect = document.getElementById('filter-murid');
+      const prevMurid = muridSelect.value;
+
+      const availableStudents = mergedStudents.filter(s =>
+        (tahapVal === 'ALL' || s.tahap === tahapVal) &&
+        (darjahVal === 'ALL' || s.darjah === darjahVal) &&
+        (kelasVal === 'ALL' || s.kelas === kelasVal)
+      );
+
+      muridSelect.innerHTML = '<option value="ALL">Semua Murid (' + availableStudents.length + ')</option>';
+      availableStudents.forEach(s => {
+        muridSelect.innerHTML += `<option value="${s.id}">${s.nama} (${s.kelas})</option>`;
+      });
+
+      if (availableStudents.some(s => s.id === prevMurid)) {
+        muridSelect.value = prevMurid;
+      }
+
+      if (triggerApply) applyFilters();
+    }
+
+    function resetFilters() {
+      document.getElementById('filter-tahap').value = 'ALL';
+      document.getElementById('filter-darjah').value = 'ALL';
+      document.getElementById('filter-kelas').value = 'ALL';
+      document.getElementById('filter-subjek').value = 'ALL';
+      document.getElementById('filter-murid').value = 'ALL';
+      document.getElementById('table-search-input').value = '';
+      onTahapChange(true);
+      showToast('Semua penapis telah ditetapkan semula.', 'info');
+    }
+
+    // =========================================================================
+    // 5. PENGIRAAN METRIK & PENJANAAN ANALISIS
+    // =========================================================================
+    function getActiveSubjectList() {
+      const tahapVal = document.getElementById('filter-tahap').value;
+      const subjekVal = document.getElementById('filter-subjek').value;
+
+      if (subjekVal !== 'ALL') {
+        return SUBJECTS_ALL.filter(s => s.code === subjekVal);
+      }
+      if (tahapVal === '1') {
+        return SUBJECTS_ALL.filter(s => s.tahap1);
+      }
+      return SUBJECTS_ALL;
+    }
+
+    function applyFilters() {
+      const tahapVal = document.getElementById('filter-tahap').value;
+      const darjahVal = document.getElementById('filter-darjah').value;
+      const kelasVal = document.getElementById('filter-kelas').value;
+      const muridVal = document.getElementById('filter-murid').value;
+      const subjekVal = document.getElementById('filter-subjek').value;
+
+      filteredStudents = mergedStudents.filter(s => {
+        if (tahapVal !== 'ALL' && s.tahap !== tahapVal) return false;
+        if (darjahVal !== 'ALL' && s.darjah !== darjahVal) return false;
+        if (kelasVal !== 'ALL' && s.kelas !== kelasVal) return false;
+        if (muridVal !== 'ALL' && s.id !== muridVal) return false;
+        return true;
+      });
+
+      // Kemaskini Ringkasan Penapis untuk Cetakan PDF
+      const printSummary = document.getElementById('print-filter-summary');
+      printSummary.textContent = `Penapis: ${tahapVal === 'ALL' ? 'Semua Tahap' : 'Tahap ' + tahapVal} | ${darjahVal === 'ALL' ? 'Semua Darjah' : 'Darjah ' + darjahVal} | ${kelasVal === 'ALL' ? 'Semua Kelas' : kelasVal} | Subjek: ${subjekVal === 'ALL' ? 'Semua' : subjekVal}`;
+      document.getElementById('print-timestamp').textContent = `Dicetak pada: ${new Date().toLocaleString('ms-MY')}`;
+
+      const stats = computeStatistics(filteredStudents, getActiveSubjectList());
+      updateKPICards(stats);
+      renderCharts(stats);
+      generateAcademicAnalysis(stats);
+      renderStudentTable();
+    }
+
+    function computeStatistics(students, activeSubjects) {
+      const midCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+      const endCounts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+
+      let midSum = 0, midTotal = 0;
+      let endSum = 0, endTotal = 0;
+
+      let improved = 0, unchanged = 0, declined = 0, pairedTotal = 0;
+      let matchedStudents = 0;
+
+      const subjectStats = {};
+      activeSubjects.forEach(sub => {
+        subjectStats[sub.code] = {
+          code: sub.code,
+          name: sub.name,
+          midCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+          endCounts: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 },
+          midSum: 0, midTotal: 0,
+          endSum: 0, endTotal: 0,
+          improved: 0, declined: 0, paired: 0
+        };
+      });
+
+      students.forEach(st => {
+        if (st.hasMid && st.hasEnd) matchedStudents++;
+
+        activeSubjects.forEach(sub => {
+          const mTp = st.mid[sub.code];
+          const eTp = st.end[sub.code];
+          const sObj = subjectStats[sub.code];
+
+          if (mTp) {
+            midCounts[mTp]++;
+            midSum += mTp;
+            midTotal++;
+            sObj.midCounts[mTp]++;
+            sObj.midSum += mTp;
+            sObj.midTotal++;
+          }
+
+          if (eTp) {
+            endCounts[eTp]++;
+            endSum += eTp;
+            endTotal++;
+            sObj.endCounts[eTp]++;
+            sObj.endSum += eTp;
+            sObj.endTotal++;
+          }
+
+          if (mTp && eTp) {
+            pairedTotal++;
+            sObj.paired++;
+            if (eTp > mTp) {
+              improved++;
+              sObj.improved++;
+            } else if (eTp < mTp) {
+              declined++;
+              sObj.declined++;
+            } else {
+              unchanged++;
+            }
+          }
+        });
+      });
+
+      const midAvg = midTotal ? (midSum / midTotal) : 0;
+      const endAvg = endTotal ? (endSum / endTotal) : 0;
+
+      const midMtmCount = midCounts[3] + midCounts[4] + midCounts[5] + midCounts[6];
+      const endMtmCount = endCounts[3] + endCounts[4] + endCounts[5] + endCounts[6];
+
+      const midMtmPct = midTotal ? (midMtmCount / midTotal) * 100 : 0;
+      const endMtmPct = endTotal ? (endMtmCount / endTotal) * 100 : 0;
+
+      const endTp56Count = endCounts[5] + endCounts[6];
+      const endTp56Pct = endTotal ? (endTp56Count / endTotal) * 100 : 0;
+
+      return {
+        studentCount: students.length,
+        matchedStudents,
+        midCounts,
+        endCounts,
+        midTotal,
+        endTotal,
+        midAvg,
+        endAvg,
+        midMtmPct,
+        endMtmPct,
+        endTp56Pct,
+        improved,
+        unchanged,
+        declined,
+        pairedTotal,
+        subjectStats: Object.values(subjectStats)
+      };
+    }
+
+    function updateKPICards(stats) {
+      document.getElementById('kpi-total-students').textContent = stats.studentCount;
+      document.getElementById('kpi-student-breakdown').textContent = `Padanan S1 & S2: ${stats.matchedStudents} murid`;
+      document.getElementById('kpi-total-assessments').textContent = `${stats.endTotal} rekod TP`;
+
+      // Purata TP
+      document.getElementById('kpi-avg-tp-end').textContent = stats.endAvg.toFixed(2);
+      document.getElementById('kpi-avg-tp-mid').textContent = stats.midAvg.toFixed(2);
+      const avgDiff = stats.endAvg - stats.midAvg;
+      const avgDiffEl = document.getElementById('kpi-avg-tp-diff');
+      avgDiffEl.textContent = `${avgDiff >= 0 ? '+' : ''}${avgDiff.toFixed(2)}`;
+      avgDiffEl.className = `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
+        avgDiff > 0 ? 'bg-emerald-50 text-emerald-700' : avgDiff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'
+      }`;
+
+      // MTM (TP3 - TP6)
+      document.getElementById('kpi-mtm-end').textContent = `${stats.endMtmPct.toFixed(1)}%`;
+      document.getElementById('kpi-mtm-mid').textContent = `${stats.midMtmPct.toFixed(1)}%`;
+      document.getElementById('kpi-tp56-end').textContent = `TP5–6: ${stats.endTp56Pct.toFixed(1)}%`;
+      const mtmDiff = stats.endMtmPct - stats.midMtmPct;
+      const mtmDiffEl = document.getElementById('kpi-mtm-diff');
+      mtmDiffEl.textContent = `${mtmDiff >= 0 ? '+' : ''}${mtmDiff.toFixed(1)}%`;
+      mtmDiffEl.className = `inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold ${
+        mtmDiff > 0 ? 'bg-emerald-50 text-emerald-700' : mtmDiff < 0 ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'
+      }`;
+
+      // Perubahan Status
+      const improvedPct = stats.pairedTotal ? (stats.improved / stats.pairedTotal) * 100 : 0;
+      document.getElementById('kpi-improved-pct').textContent = `${improvedPct.toFixed(1)}%`;
+      document.getElementById('kpi-improved-count').textContent = `(${stats.improved}/${stats.pairedTotal} subjek)`;
+      document.getElementById('kpi-stat-up').textContent = `Naik: ${stats.improved}`;
+      document.getElementById('kpi-stat-same').textContent = `Kekal: ${stats.unchanged}`;
+      document.getElementById('kpi-stat-down').textContent = `Turun: ${stats.declined}`;
+    }
+
+    // =========================================================================
+    // 6. VISUALISASI GRAF (CHART.JS)
+    // =========================================================================
+    function setComparisonChartType(type) {
+      comparisonChartType = type;
+      document.getElementById('btn-chart1-bar').className = type === 'bar'
+        ? 'px-3 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('btn-chart1-line').className = type === 'line'
+        ? 'px-3 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      applyFilters();
+    }
+
+    function setPieSession(session) {
+      pieSessionMode = session;
+      document.getElementById('btn-pie-end').className = session === 'end'
+        ? 'px-2.5 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      document.getElementById('btn-pie-mid').className = session === 'mid'
+        ? 'px-2.5 py-1 rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-2.5 py-1 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      applyFilters();
+    }
+
+    function setSubjectChartMode(mode) {
+      subjectChartMode = mode;
+      ['end', 'mid', 'avg'].forEach(m => {
+        document.getElementById(`btn-subj-${m}`).className = m === mode
+          ? 'px-3 py-1.5 rounded-lg bg-white text-blue-700 shadow-sm transition'
+          : 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      });
+      applyFilters();
+    }
+
+    function renderCharts(stats) {
+      const tpLabels = ['TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'TP6'];
+      const midDataArr = [1, 2, 3, 4, 5, 6].map(tp => stats.midCounts[tp]);
+      const endDataArr = [1, 2, 3, 4, 5, 6].map(tp => stats.endCounts[tp]);
+
+      // --- 1. Graf Perbandingan TP (Pertengahan Tahun vs Akhir Tahun) ---
+      const ctx1 = document.getElementById('chart-tp-comparison').getContext('2d');
+      if (chartComparison) chartComparison.destroy();
+
+      chartComparison = new Chart(ctx1, {
+        type: comparisonChartType,
+        data: {
+          labels: tpLabels,
+          datasets: [
+            {
+              label: 'Pertengahan Tahun (Sheet1)',
+              data: midDataArr,
+              backgroundColor: comparisonChartType === 'bar' ? 'rgba(148, 163, 184, 0.8)' : 'rgba(148, 163, 184, 0.2)',
+              borderColor: '#64748b',
+              borderWidth: 2,
+              borderRadius: 6,
+              tension: 0.35,
+              fill: comparisonChartType === 'line'
+            },
+            {
+              label: 'Akhir Tahun (Sheet2)',
+              data: endDataArr,
+              backgroundColor: comparisonChartType === 'bar' ? 'rgba(37, 99, 235, 0.88)' : 'rgba(37, 99, 235, 0.2)',
+              borderColor: '#1d4ed8',
+              borderWidth: 2.5,
+              borderRadius: 6,
+              tension: 0.35,
+              fill: comparisonChartType === 'line'
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, font: { family: 'Inter', size: 12 } } },
+            tooltip: { mode: 'index', intersect: false }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // --- 2. Carta Pie / Donat Jumlah Setiap TP ---
+      const ctx2 = document.getElementById('chart-tp-pie').getContext('2d');
+      if (chartPie) chartPie.destroy();
+
+      const pieData = pieSessionMode === 'end' ? endDataArr : midDataArr;
+      const pieTotal = pieData.reduce((a, b) => a + b, 0);
+
+      chartPie = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: tpLabels.map((lbl, idx) => {
+            const pct = pieTotal ? ((pieData[idx] / pieTotal) * 100).toFixed(1) : '0.0';
+            return `${lbl} (${pieData[idx]} | ${pct}%)`;
+          }),
+          datasets: [{
+            data: pieData,
+            backgroundColor: [1, 2, 3, 4, 5, 6].map(tp => TP_COLORS[tp]),
+            borderColor: '#ffffff',
+            borderWidth: 2,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '56%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { usePointStyle: true, boxWidth: 10, font: { family: 'Inter', size: 11 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: function(context) {
+                  const val = context.raw || 0;
+                  const pct = pieTotal ? ((val / pieTotal) * 100).toFixed(1) : 0;
+                  return ` Jumlah: ${val} (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // --- 3. Carta Bar TP Mengikut Matapelajaran ---
+      const ctx3 = document.getElementById('chart-subject-tp').getContext('2d');
+      if (chartSubject) chartSubject.destroy();
+
+      const activeSubjStats = stats.subjectStats.filter(s => s.midTotal > 0 || s.endTotal > 0);
+      const subjLabels = activeSubjStats.map(s => s.code);
+
+      if (subjectChartMode === 'avg') {
+        chartSubject = new Chart(ctx3, {
+          type: 'bar',
+          data: {
+            labels: subjLabels,
+            datasets: [
+              {
+                label: 'Purata TP Pertengahan Tahun',
+                data: activeSubjStats.map(s => s.midTotal ? +(s.midSum / s.midTotal).toFixed(2) : 0),
+                backgroundColor: 'rgba(148, 163, 184, 0.85)',
+                borderRadius: 6
+              },
+              {
+                label: 'Purata TP Akhir Tahun',
+                data: activeSubjStats.map(s => s.endTotal ? +(s.endSum / s.endTotal).toFixed(2) : 0),
+                backgroundColor: 'rgba(37, 99, 235, 0.9)',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { usePointStyle: true } }
+            },
+            scales: {
+              y: { min: 0, max: 6, ticks: { stepSize: 1 }, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      } else {
+        const isEnd = subjectChartMode === 'end';
+        const datasets = [1, 2, 3, 4, 5, 6].map(tp => ({
+          label: `TP${tp}`,
+          data: activeSubjStats.map(s => isEnd ? s.endCounts[tp] : s.midCounts[tp]),
+          backgroundColor: TP_COLORS[tp],
+          borderRadius: 3
+        }));
+
+        chartSubject = new Chart(ctx3, {
+          type: 'bar',
+          data: {
+            labels: subjLabels,
+            datasets
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { usePointStyle: true } },
+              tooltip: { mode: 'index', intersect: false }
+            },
+            scales: {
+              x: { stacked: true, grid: { display: false } },
+              y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } }
+            }
+          }
+        });
+      }
+    }
+
+    // =========================================================================
+    // 7. ANALISA AKADEMIK AUTOMATIK
+    // =========================================================================
+    function generateAcademicAnalysis(stats) {
+      const container = document.getElementById('academic-analysis-content');
+      if (stats.studentCount === 0) {
+        container.innerHTML = `<div class="col-span-2 text-slate-500 italic">Tiada data murid ditemui untuk penapis yang dipilih.</div>`;
+        return;
+      }
+
+      const validSubj = stats.subjectStats
+        .filter(s => s.endTotal > 0)
+        .map(s => {
+          const endAvg = s.endSum / s.endTotal;
+          const midAvg = s.midTotal ? s.midSum / s.midTotal : endAvg;
+          const tp12 = s.endCounts[1] + s.endCounts[2];
+          const tp56 = s.endCounts[5] + s.endCounts[6];
+          return { ...s, endAvg, midAvg, diffAvg: endAvg - midAvg, tp12, tp56 };
+        });
+
+      const bestSubject = [...validSubj].sort((a, b) => b.endAvg - a.endAvg)[0];
+      const interventionSubject = [...validSubj].sort((a, b) => (b.tp12 - a.tp12) || (a.endAvg - b.endAvg))[0];
+      const mostImprovedSubj = [...validSubj].sort((a, b) => b.diffAvg - a.diffAvg)[0];
+
+      const totalTp12End = stats.endCounts[1] + stats.endCounts[2];
+      const totalTp12Mid = stats.midCounts[1] + stats.midCounts[2];
+      const tp12Diff = totalTp12End - totalTp12Mid;
+
+      const avgTrendText = stats.endAvg > stats.midAvg
+        ? `meningkat sebanyak <strong class="text-emerald-700">+${(stats.endAvg - stats.midAvg).toFixed(2)} mata</strong> (dari ${stats.midAvg.toFixed(2)} kepada ${stats.endAvg.toFixed(2)})`
+        : stats.endAvg < stats.midAvg
+        ? `menurun sebanyak <strong class="text-rose-700">${(stats.endAvg - stats.midAvg).toFixed(2)} mata</strong> (dari ${stats.midAvg.toFixed(2)} kepada ${stats.endAvg.toFixed(2)})`
+        : `kekal stabil pada purata <strong>${stats.endAvg.toFixed(2)}</strong>`;
+
+      container.innerHTML = `
+        <div class="bg-white/90 rounded-xl p-4 border border-blue-100 shadow-xs space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-slate-900">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span>Tren Pencapaian Keseluruhan</span>
+          </div>
+          <p class="leading-relaxed">
+            Purata Tahap Penguasaan keseluruhan ${avgTrendText}. Sebanyak <strong>${stats.endMtmPct.toFixed(1)}%</strong> pencapaian Akhir Tahun berjaya menguasai tahap minimum (TP3–TP6), dengan <strong>${stats.improved}</strong> peningkatan TP direkodkan berbanding Pertengahan Tahun.
+          </p>
+        </div>
+
+        <div class="bg-white/90 rounded-xl p-4 border border-blue-100 shadow-xs space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-slate-900">
+            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+            <span>Subjek Cemerlang & Lonjakan Tertinggi</span>
+          </div>
+          <p class="leading-relaxed">
+            ${bestSubject
+              ? `Matapelajaran <strong>${bestSubject.name} (${bestSubject.code})</strong> mencatat purata tertinggi iaitu <strong>TP ${bestSubject.endAvg.toFixed(2)}</strong> (${bestSubject.tp56} murid mencapai TP5–TP6).`
+              : 'Tiada data subjek.'}
+            ${mostImprovedSubj && mostImprovedSubj.diffAvg > 0
+              ? ` Lonjakan purata terbaik dicatat oleh <strong>${mostImprovedSubj.code}</strong> (<strong>+${mostImprovedSubj.diffAvg.toFixed(2)}</strong>).`
+              : ''}
+          </p>
+        </div>
+
+        <div class="bg-white/90 rounded-xl p-4 border border-blue-100 shadow-xs space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-slate-900">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+            <span>Fokus Pemulihan & Intervensi (TP1–TP2)</span>
+          </div>
+          <p class="leading-relaxed">
+            Terdapat <strong>${totalTp12End} rekod TP1–TP2</strong> pada Akhir Tahun (${tp12Diff <= 0 ? `berkurang ${Math.abs(tp12Diff)}` : `bertambah ${tp12Diff}`} berbanding Pertengahan Tahun).
+            ${interventionSubject && interventionSubject.tp12 > 0
+              ? ` Subjek <strong>${interventionSubject.name} (${interventionSubject.code})</strong> mempunyai bilangan TP1–TP2 tertinggi (<strong>${interventionSubject.tp12} murid</strong>) dan memerlukan bimbingan berfokus.`
+              : ' Semua murid dalam pilihan semasa telah melepasi TP2!'}
+          </p>
+        </div>
+
+        <div class="bg-white/90 rounded-xl p-4 border border-blue-100 shadow-xs space-y-1.5">
+          <div class="flex items-center gap-2 font-bold text-slate-900">
+            <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+            <span>Cadangan Tindakan Panitia & Guru</span>
+          </div>
+          <p class="leading-relaxed">
+            Laksanakan program <em>Intervensi Berfokus & Pemulihan Dalam Bilik Darjah</em> bagi murid yang masih berada di tahap TP1–TP2 atau mengalami penurunan TP, manakala murid TP4–TP5 digalakkan menyertai aktiviti pengayaan KBAT bagi mencapai TP6.
+          </p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. JADUAL KEPUTUSAN LENGKAP MURID & EKSPORT CSV
+    // =========================================================================
+    function formatTPBadge(tp) {
+      if (!tp) return `<span class="text-slate-300">-</span>`;
+      const styles = {
+        1: 'bg-rose-100 text-rose-800 border-rose-200',
+        2: 'bg-orange-100 text-orange-800 border-orange-200',
+        3: 'bg-amber-100 text-amber-800 border-amber-200',
+        4: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        5: 'bg-blue-100 text-blue-800 border-blue-200',
+        6: 'bg-indigo-100 text-indigo-800 border-indigo-200'
+      };
+      return `<span class="inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${styles[tp]}">TP${tp}</span>`;
+    }
+
+    function formatComparisonCell(midTp, endTp, mode) {
+      if (mode === 'mid') return formatTPBadge(midTp);
+      if (mode === 'end') return formatTPBadge(endTp);
+
+      // Mod Perbandingan (S1 -> S2)
+      if (!midTp && !endTp) return `<span class="text-slate-300">-</span>`;
+      if (!midTp && endTp) {
+        return `<div class="flex flex-col items-center gap-0.5">${formatTPBadge(endTp)}<span class="text-[10px] font-semibold text-blue-600">Baharu</span></div>`;
+      }
+      if (midTp && !endTp) {
+        return `<div class="flex flex-col items-center gap-0.5">${formatTPBadge(midTp)}<span class="text-[10px] font-semibold text-slate-400">Tiada S2</span></div>`;
+      }
+
+      const diff = endTp - midTp;
+      let diffBadge = `<span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">0</span>`;
+      if (diff > 0) {
+        diffBadge = `<span class="px-1.5 py-0.2 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">+${diff}</span>`;
+      } else if (diff < 0) {
+        diffBadge = `<span class="px-1.5 py-0.2 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${diff}</span>`;
+      }
+
+      return `
+        <div class="inline-flex flex-col items-center justify-center leading-tight">
+          <div class="flex items-center gap-1 whitespace-nowrap">
+            <span class="text-[11px] font-medium text-slate-500">TP${midTp}</span>
+            <span class="text-[10px] text-slate-400">→</span>
+            <span class="text-xs font-extrabold ${endTp <= 2 ? 'text-rose-600' : 'text-slate-900'}">TP${endTp}</span>
+          </div>
+          <div class="mt-0.5">${diffBadge}</div>
+        </div>
+      `;
+    }
+
+    function renderStudentTable() {
+      const searchQuery = document.getElementById('table-search-input').value.trim().toUpperCase();
+      const viewMode = document.getElementById('table-view-mode').value;
+      const activeSubjects = getActiveSubjectList();
+
+      const displayList = filteredStudents.filter(st => {
+        if (!searchQuery) return true;
+        return st.nama.includes(searchQuery) || st.kelas.toUpperCase().includes(searchQuery);
+      });
+
+      document.getElementById('table-row-count').textContent = `${displayList.length} Murid`;
+
+      // Render Table Header
+      const thead = document.getElementById('student-table-head');
+      let headHtml = `
+        <tr>
+          <th class="py-3 px-3 text-center w-10">Bil</th>
+          <th class="py-3 px-4 sticky-col-name bg-slate-100 min-w-[220px] shadow-[2px_0_5px_-2px_rgba(0,0,0,0.08)]">Nama Murid</th>
+          <th class="py-3 px-3 whitespace-nowrap">Darjah / Kelas</th>
+      `;
+      activeSubjects.forEach(sub => {
+        headHtml += `<th class="py-3 px-2.5 text-center whitespace-nowrap" title="${sub.name}">${sub.code}</th>`;
+      });
+      headHtml += `
+          <th class="py-3 px-3 text-center whitespace-nowrap bg-blue-50/70 text-blue-900">Purata TP</th>
+        </tr>
+      `;
+      thead.innerHTML = headHtml;
+
+      // Render Table Body
+      const tbody = document.getElementById('student-table-body');
+      if (displayList.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="${activeSubjects.length + 4}" class="py-10 text-center text-slate-500">
+              Tiada rekod murid sepadan dengan carian atau penapis semasa.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      let bodyHtml = '';
+      displayList.forEach((st, idx) => {
+        let midSum = 0, midCnt = 0, endSum = 0, endCnt = 0;
+
+        let subjectCells = '';
+        activeSubjects.forEach(sub => {
+          const m = st.mid[sub.code];
+          const e = st.end[sub.code];
+          if (m) { midSum += m; midCnt++; }
+          if (e) { endSum += e; endCnt++; }
+
+          subjectCells += `<td class="py-2.5 px-2 text-center border-l border-slate-100">${formatComparisonCell(m, e, viewMode)}</td>`;
+        });
+
+        const avgMid = midCnt ? (midSum / midCnt).toFixed(2) : '-';
+        const avgEnd = endCnt ? (endSum / endCnt).toFixed(2) : '-';
+        let avgDisplay = avgEnd;
+        if (viewMode === 'mid') avgDisplay = avgMid;
+        else if (viewMode === 'compare' && avgMid !== '-' && avgEnd !== '-') {
+          const d = (parseFloat(avgEnd) - parseFloat(avgMid)).toFixed(2);
+          const color = d > 0 ? 'text-emerald-600' : d < 0 ? 'text-rose-600' : 'text-slate-500';
+          avgDisplay = `<span class="font-bold text-slate-900">${avgEnd}</span> <span class="block text-[10px] font-bold ${color}">(${d > 0 ? '+' : ''}${d})</span>`;
+        }
+
+        bodyHtml += `
+          <tr class="hover:bg-blue-50/40 transition-colors">
+            <td class="py-2.5 px-3 text-center text-slate-500 font-medium">${idx + 1}</td>
+            <td class="py-2.5 px-4 sticky-col-name bg-white font-semibold text-slate-900 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)]">
+              ${st.nama}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-slate-600">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-700">${st.kelas || 'Tahun ' + st.darjah}</span>
+            </td>
+            ${subjectCells}
+            <td class="py-2.5 px-3 text-center bg-blue-50/30 border-l border-slate-200">${avgDisplay}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = bodyHtml;
+    }
+
+    function exportFilteredToCSV() {
+      const activeSubjects = getActiveSubjectList();
+      const headers = ['BIL', 'TAHAP', 'DARJAH', 'KELAS', 'NAMA MURID'];
+      activeSubjects.forEach(s => {
+        headers.push(`${s.code}_PERTENGAHAN`, `${s.code}_AKHIR`, `${s.code}_PERUBAHAN`);
+      });
+
+      const rows = [headers.join(',')];
+
+      filteredStudents.forEach((st, idx) => {
+        const line = [
+          idx + 1,
+          `"${st.tahap}"`,
+          `"${st.darjah}"`,
+          `"${st.kelas}"`,
+          `"${st.nama.replace(/"/g, '""')}"`
+        ];
+
+        activeSubjects.forEach(s => {
+          const m = st.mid[s.code];
+          const e = st.end[s.code];
+          const diff = (m && e) ? (e - m) : '';
+          line.push(m ? `TP${m}` : '', e ? `TP${e}` : '', diff !== '' ? (diff > 0 ? `+${diff}` : diff) : '');
+        });
+
+        rows.push(line.join(','));
+      });
+
+      const csvContent = '\uFEFF' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.setAttribute('href', url);
+      link.setAttribute('download', `Analisis_PBD_2026_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Fail CSV keputusan PBD berjaya dimuat turun!', 'success');
+    }
+
+    // =========================================================================
+    // 9. CETAKAN PDF, MODAL APPS SCRIPT & NOTIFIKASI TOAST
+    // =========================================================================
+    function printReportPDF() {
+      showToast('Menyediakan paparan cetakan A4 / Simpan PDF...', 'info');
+      setTimeout(() => {
+        window.print();
+      }, 300);
+    }
+
+    function openScriptModal() {
+      const modal = document.getElementById('apps-script-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeScriptModal() {
+      const modal = document.getElementById('apps-script-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyAppsScriptCode() {
+      const codeText = document.getElementById('gas-code-block').innerText;
+      const textarea = document.createElement('textarea');
+      textarea.value = codeText;
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('Kod Google Apps Script berjaya disalin ke papan keratan!', 'success');
+      } catch (err) {
+        showToast('Gagal menyalin kod secara automatik. Sila salin secara manual.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-rose-600 text-white border-rose-700',
+        warning: 'bg-amber-600 text-white border-amber-700',
+        info: 'bg-slate-800 text-white border-slate-900'
+      };
+
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${message}</span>`;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+  </script>
+</body>
+</html>
